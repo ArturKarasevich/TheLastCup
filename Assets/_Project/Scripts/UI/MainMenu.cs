@@ -15,6 +15,7 @@ namespace TheLastCup.UI
         [SerializeField] private CanvasGroup _mainMenuCanvas;
         [SerializeField] private GameObject _settingsPanel;
         [SerializeField] private CanvasGroup _settingsCanvas;
+        [SerializeField] private GameObject _settingsVignette;
         [SerializeField] private Button _playButton;
         [SerializeField] private Button _settingsButton;
         [SerializeField] private Button _quitButton;
@@ -33,6 +34,8 @@ namespace TheLastCup.UI
         private Coroutine _menuSwitchCoroutine;
         private CameraController _camera;
         private bool _isStarting;
+        private Image _settingsVignetteImage;
+        private float _settingsVignetteAlpha = 1f;
 
         private void Awake()
         {
@@ -44,6 +47,8 @@ namespace TheLastCup.UI
 
             GameSettings.LoadSettings();
             _camera = FindFirstObjectByType<CameraController>();
+            if (_settingsVignette != null && _settingsVignette.TryGetComponent(out _settingsVignetteImage))
+                _settingsVignetteAlpha = _settingsVignetteImage.color.a;
             SetupButtonsAndSliders();
             OpenSettings(false, true);
         }
@@ -158,6 +163,7 @@ namespace TheLastCup.UI
                 if (_mainMenuCanvas != null) _mainMenuCanvas.alpha = open ? 0f : 1f;
                 if (_settingsPanel != null) _settingsPanel.SetActive(open);
                 if (_settingsCanvas != null) _settingsCanvas.alpha = open ? 1f : 0f;
+                SetVignetteAlpha(open ? _settingsVignetteAlpha : 0f, open);
                 return;
             }
 
@@ -183,10 +189,12 @@ namespace TheLastCup.UI
                 elapsed += Time.unscaledDeltaTime;
                 float t = Mathf.Clamp01(elapsed / fadeDuration);
                 if (outGroup != null) outGroup.alpha = 1f - t;
+                if (!openSettings) SetVignetteAlpha(_settingsVignetteAlpha * (1f - t), true);
                 yield return null;
             }
 
             if (outgoing != null) outgoing.SetActive(false);
+            if (!openSettings) SetVignetteAlpha(0f, false);
             if (incoming != null)
             {
                 incoming.SetActive(true);
@@ -195,6 +203,7 @@ namespace TheLastCup.UI
                     LayoutRebuilder.ForceRebuildLayoutImmediate(parentRect);
             }
             if (inGroup != null) inGroup.alpha = 0f;
+            if (openSettings) SetVignetteAlpha(0f, true);
 
             elapsed = 0f;
             while (elapsed < fadeDuration)
@@ -202,8 +211,11 @@ namespace TheLastCup.UI
                 elapsed += Time.unscaledDeltaTime;
                 float t = Mathf.Clamp01(elapsed / fadeDuration);
                 if (inGroup != null) inGroup.alpha = t;
+                if (openSettings) SetVignetteAlpha(_settingsVignetteAlpha * t, true);
                 yield return null;
             }
+
+            if (openSettings) SetVignetteAlpha(_settingsVignetteAlpha, true);
 
             if (inGroup != null)
             {
@@ -212,6 +224,19 @@ namespace TheLastCup.UI
             }
             if (outGroup != null) outGroup.interactable = true;
             _menuSwitchCoroutine = null;
+        }
+
+        private void SetVignetteAlpha(float alpha, bool active)
+        {
+            if (_settingsVignette == null) return;
+            if (_settingsVignette.activeSelf != active)
+                _settingsVignette.SetActive(active);
+            if (_settingsVignetteImage != null)
+            {
+                Color c = _settingsVignetteImage.color;
+                c.a = alpha;
+                _settingsVignetteImage.color = c;
+            }
         }
 
         private void OnPlayClicked()
