@@ -34954,11 +34954,11 @@ MonoBehaviour:
   _idleParticlesCount: 10000
   _cloudRadius: 1.04
   _pointsPerWord: 250
-  _idleParticleSize: 0.005
-  _letterParticleSize: 0.005
+  _idleParticleSize: 0.008
+  _letterParticleSize: 0.008
   _driftSpeed: 0.42
   _wordColor: {r: 1.7411011, g: 1.479936, b: 0.6093854, a: 1}
-  _particleMaterial: {fileID: 2100000, guid: d70260293e9f4b7488cd6908631d84fd, type: 2}
+  _particleMaterial: {fileID: 2100000, guid: 48d9d2194f1db924c8b00ffede8b46ac, type: 2}
 --- !u!114 &8873251071044941552
 MonoBehaviour:
   m_ObjectHideFlags: 0
