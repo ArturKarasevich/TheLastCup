@@ -33,6 +33,7 @@ namespace TheLastCup.UI
         private Coroutine _dialogueCoroutine;
         private GuestInfo _currentGuest;
         private TalkBranchData _currentBranch;
+        private bool _fedorIntroChoiceDone;
         private bool _skipLine;
         private bool _skipAllLines;
 
@@ -117,7 +118,7 @@ namespace TheLastCup.UI
             if (_speakerText)
             {
                 _speakerText.gameObject.SetActive(true);
-                _speakerText.text = $"{spirit.name} — {spirit.role}";
+                _speakerText.text = $"{spirit.name} - {spirit.role}";
             }
 
             HideButtons();
@@ -147,7 +148,7 @@ namespace TheLastCup.UI
             if (_speakerText)
             {
                 _speakerText.gameObject.SetActive(true);
-                _speakerText.text = $"{spirit.name} — {spirit.role}";
+                _speakerText.text = $"{spirit.name} - {spirit.role}";
             }
 
             HideButtons();
@@ -189,22 +190,76 @@ namespace TheLastCup.UI
         {
             TalkChoiceButton whistleBtn = _retryButton != null ? _retryButton : _choiceAButton;
             TalkChoiceButton nextGuestBtn = _nextGuestButton != null ? _nextGuestButton : _choiceBButton;
-            if (whistleBtn != null) whistleBtn.Setup("Свисток проводника", OnRetryWithWhistleClicked);
-            if (nextGuestBtn != null) nextGuestBtn.Setup("Отпустить гостя", FinishAndNextGuest);
+            if (whistleBtn != null)
+                whistleBtn.Setup("Свисток проводника", OnRetryWithWhistleClicked,
+                    new Color(0.784f, 0.580f, 0.231f, 1f), new Color(0.969f, 0.890f, 0.710f, 1f));
+            if (nextGuestBtn != null)
+                nextGuestBtn.Setup("Отпустить гостя", FinishAndNextGuest,
+                    new Color(0.431f, 0.416f, 0.400f, 1f), new Color(0.722f, 0.698f, 0.667f, 1f));
         }
 
         private void ShowFirstChoices()
         {
             if (_currentGuest == null || _currentGuest.bestTalk == null) return;
-            if (_choiceAButton != null) _choiceAButton.Setup(_currentGuest.bestTalk.choice1AText, OnPickChoiceA);
-            if (_choiceBButton != null) _choiceBButton.Setup(_currentGuest.bestTalk.choice1BText, OnPickChoiceB);
+            var tree = _currentGuest.bestTalk;
+            bool hasFork = GameLauncher.CurrentProgress != null && GameLauncher.CurrentProgress.OwnsTuningFork;
+
+            string textA = tree.choice1AText;
+            string textB = tree.choice1BText;
+            if (hasFork)
+            {
+                bool riskA = HasFailureOutcome(tree.branchA, tree.outcome1A);
+                bool riskB = HasFailureOutcome(tree.branchB, tree.outcome1B);
+                if (riskA != riskB)
+                {
+                    textA = AppendForkHint(textA, !riskA);
+                    textB = AppendForkHint(textB, !riskB);
+                }
+            }
+
+            if (_choiceAButton != null) _choiceAButton.Setup(textA, OnPickChoiceA);
+            if (_choiceBButton != null) _choiceBButton.Setup(textB, OnPickChoiceB);
         }
 
         private void ShowBranchChoices()
         {
             if (_currentBranch == null) return;
-            if (_choiceAButton != null) _choiceAButton.Setup(_currentBranch.choiceAText, OnPickChoiceA);
-            if (_choiceBButton != null) _choiceBButton.Setup(_currentBranch.choiceBText, OnPickChoiceB);
+            bool hasFork = GameLauncher.CurrentProgress != null && GameLauncher.CurrentProgress.OwnsTuningFork;
+
+            string textA = _currentBranch.choiceAText;
+            string textB = _currentBranch.choiceBText;
+            if (hasFork)
+            {
+                bool goodA = _currentBranch.outcomeA == null || _currentBranch.outcomeA.giveItem;
+                bool goodB = _currentBranch.outcomeB == null || _currentBranch.outcomeB.giveItem;
+                if (goodA != goodB)
+                {
+                    textA = AppendForkHint(textA, goodA);
+                    textB = AppendForkHint(textB, goodB);
+                }
+            }
+
+            if (_choiceAButton != null) _choiceAButton.Setup(textA, OnPickChoiceA);
+            if (_choiceBButton != null) _choiceBButton.Setup(textB, OnPickChoiceB);
+        }
+
+        private static bool HasFailureOutcome(TalkBranchData branch, TalkOutcomeData directOutcome)
+        {
+            if (directOutcome != null && !directOutcome.giveItem)
+                return true;
+            if (branch != null)
+            {
+                if (branch.outcomeA != null && !branch.outcomeA.giveItem) return true;
+                if (branch.outcomeB != null && !branch.outcomeB.giveItem) return true;
+            }
+            return false;
+        }
+
+        private static string AppendForkHint(string text, bool isPure)
+        {
+            return isPure
+                ? text + " <color=#9BE39B>[Камертон поёт чисто]</color>"
+                : text + " <color=#E87A4A>[Камертон слышит фальшь]</color>";
         }
 
         private void OnPickChoiceA()
@@ -283,10 +338,37 @@ namespace TheLastCup.UI
         private IEnumerator PlayIntroRoutine(string text)
         {
             yield return PlayLinesRoutine(text, true, true);
+
+            if (!_fedorIntroChoiceDone && _currentGuest != null && _currentGuest.id == "fedor" &&
+                _choiceAButton != null && _choiceBButton != null)
+            {
+                _fedorIntroChoiceDone = true;
+                yield return ShowIntroChoiceRoutine();
+            }
+
             yield return FadeOutRoutine();
             HideNow();
             ShowAllCurrentWords();
             GameEvents.SendIntroTalkEnded(_currentGuest);
+        }
+
+        private IEnumerator ShowIntroChoiceRoutine()
+        {
+            string pickedReaction = null;
+
+            _choiceAButton.Setup(
+                "Бестиарий? Тут же травы, а не чудища...",
+                () => pickedReaction = "Ну травник, если тебе так понятнее! Правильно и так, и так - я по старой привычке зову его бестиарием. Сначала загляни в стеклянный шар справа - он выделит главное из моих слов.");
+
+            _choiceBButton.Setup(
+                "Понял, сейчас всё посмотрю.",
+                () => pickedReaction = "Вот и славно, сменщик. Начни со стеклянного шара справа на стойке - он проявит три главные нити моей просьбы.");
+
+            while (pickedReaction == null)
+                yield return null;
+
+            HideButtons();
+            yield return PlayLinesRoutine(pickedReaction, true);
         }
 
         private IEnumerator SpeakAndLeaveRoutine(string text)
@@ -450,7 +532,7 @@ namespace TheLastCup.UI
             for (int i = limit; i >= maxLen / 2; i--)
             {
                 char c = text[i - 1];
-                if ((c == ',' || c == ';' || c == ':' || c == '—') && i < text.Length && char.IsWhiteSpace(text[i]))
+                if ((c == ',' || c == ';' || c == ':' || c == '-') && i < text.Length && char.IsWhiteSpace(text[i]))
                     return i;
             }
 

@@ -23,11 +23,18 @@ namespace TheLastCup.Presentation
         private void OnEnable()
         {
             GameEvents.OnTeapotGrabbed += OnItemPicked;
+            GameEvents.OnSessionEnded += OnSessionEnded;
         }
 
         private void OnDisable()
         {
             GameEvents.OnTeapotGrabbed -= OnItemPicked;
+            GameEvents.OnSessionEnded -= OnSessionEnded;
+        }
+
+        private void OnSessionEnded(SessionSummary _)
+        {
+            _heldItem = null;
         }
 
         private void OnItemPicked(Transform item)

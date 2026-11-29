@@ -237,8 +237,14 @@ namespace TheLastCup.Presentation
             if (_state != TeapotState.Falling) return;
 
             bool isFloor = (_floorLayer.value & (1 << collision.gameObject.layer)) != 0;
-            if (!isFloor || collision.relativeVelocity.magnitude < _minBreakSpeed)
+            if (!isFloor)
                 return;
+
+            if (collision.relativeVelocity.magnitude < _minBreakSpeed)
+            {
+                _state = _stateBeforeFall;
+                return;
+            }
 
             BreakTeapot();
         }
@@ -327,6 +333,7 @@ namespace TheLastCup.Presentation
                 _outline.SetPulse(false);
 
             SetLayerForAllChildren(gameObject, _defaultLayer);
+            AudioHelper.Play(_audioSource);
             MoveToPoint(servePoint.position, servePoint.rotation, EnableColliders);
             GameEvents.SubmitTea(_teaMaker);
         }
@@ -409,7 +416,9 @@ namespace TheLastCup.Presentation
 
         public bool DumpTea()
         {
-            if (_state == TeapotState.Served || _state == TeapotState.Broken || _state == TeapotState.Falling)
+            if (_state == TeapotState.Served || _state == TeapotState.Broken ||
+                _state == TeapotState.Falling ||
+                _state == TeapotState.CarriedForBoiler || _state == TeapotState.CarriedForGuest)
                 return false;
 
             bool hasAnyHerb = false;

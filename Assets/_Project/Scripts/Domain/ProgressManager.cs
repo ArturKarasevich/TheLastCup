@@ -45,7 +45,7 @@ namespace TheLastCup.Domain
         public bool IsTuningForkUsedForGuest { get; private set; }
 
         public bool OwnsMagnifier { get; private set; }
-        public bool IsMagnifierUsed { get; private set; }
+        public int MagnifierChargesLeft { get; private set; } = 3;
 
         private readonly HashSet<string> _knownHerbSecrets = new HashSet<string>();
         private readonly Dictionary<string, TalkOutcomeData> _guestResults = new Dictionary<string, TalkOutcomeData>();
@@ -125,7 +125,7 @@ namespace TheLastCup.Domain
 
         public bool CanUseWhistle(GuestInfo currentGuest)
         {
-            return OwnsWhistle && !IsWhistleUsed && currentGuest != null && !currentGuest.isTwistGuest;
+            return OwnsWhistle && !IsWhistleUsed && currentGuest != null;
         }
 
         public bool UseWhistle()
@@ -149,13 +149,13 @@ namespace TheLastCup.Domain
 
         public bool CanUseMagnifier()
         {
-            return OwnsMagnifier && !IsMagnifierUsed;
+            return OwnsMagnifier && MagnifierChargesLeft > 0;
         }
 
         public bool UseMagnifier(string herbId)
         {
             if (!CanUseMagnifier() || string.IsNullOrEmpty(herbId)) return false;
-            IsMagnifierUsed = true;
+            MagnifierChargesLeft--;
             _knownHerbSecrets.Add(herbId);
             return true;
         }

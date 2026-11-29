@@ -5,7 +5,7 @@ using UnityEngine;
 namespace TheLastCup.Presentation
 {
     [RequireComponent(typeof(Collider))]
-    public class BoilerTap : MonoBehaviour, IClickable
+    public class BoilerTap : MonoBehaviour, IClickable, IHintText
     {
         [SerializeField] private ParticleSystem _waterEffect;
         [SerializeField] private Transform _tapHandle;
@@ -24,6 +24,11 @@ namespace TheLastCup.Presentation
         public bool IsActive { get { return _isActive; } }
         public bool IsPouring { get { return _isPouring; } }
         private Quaternion _closedRotation;
+
+        public string GetFirstGuestHint()
+        {
+            return "Кран титана - залить чай кипятком";
+        }
 
         private void OnEnable()
         {

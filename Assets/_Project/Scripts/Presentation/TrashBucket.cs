@@ -4,9 +4,14 @@ using UnityEngine;
 namespace TheLastCup.Presentation
 {
     [RequireComponent(typeof(Collider))]
-    public class TrashBucket : MonoBehaviour, IClickable
+    public class TrashBucket : MonoBehaviour, IClickable, IHintText
     {
         [SerializeField] private OutlineEffect _outline;
+
+        public string GetFirstGuestHint()
+        {
+            return "Ведро - вылить сбор из чайника / ПКМ по чайнику";
+        }
 
         private void Awake()
         {

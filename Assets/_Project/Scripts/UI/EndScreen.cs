@@ -31,13 +31,13 @@ namespace TheLastCup.UI
         [TextArea(6, 16)]
         [SerializeField] private string _creditsTextData =
             "<b>THE LAST CUP</b>\n\n" +
-            "НТО РКИ 2026–2027\n" +
+            "НТО РКИ 2026-2027\n" +
             "Команда «Северный Флот»\n\n" +
             "<b>Разработчики:</b>\n" +
-            "Акулов Алексей — Геймдизайнер\n" +
-            "Габбасов Артур — Программист\n" +
-            "Андрей Андронов — Художник\n" +
-            "Ярослав — Художник\n\n" +
+            "Акулов Алексей - Геймдизайнер\n" +
+            "Габбасов Артур - Программист\n" +
+            "Андрей Андронов - Художник\n" +
+            "Ярослав - Художник\n\n" +
             "Спасибо за рейс.\n" +
             "До встречи на рассвете.";
 
@@ -151,7 +151,7 @@ namespace TheLastCup.UI
 
                 foreach (var entry in summary.GuestItems)
                 {
-                    string scoreText = entry.TeaScore >= 0 ? $"{entry.TeaScore}/3" : "—";
+                    string scoreText = entry.TeaScore >= 0 ? $"{entry.TeaScore}/3" : "-";
                     log += $"• <b>{entry.GuestName}</b>  <color=#{mutedHex}>({scoreText})</color>\n";
                     log += $"  <color=#{mutedHex}><i>{entry.ResultTitle}</i></color>\n\n";
                 }

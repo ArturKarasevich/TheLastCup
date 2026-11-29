@@ -10,7 +10,7 @@ using UnityEngine.InputSystem;
 
 namespace TheLastCup.Presentation
 {
-    public class CrystalBall : MonoBehaviour, IClickable
+    public class CrystalBall : MonoBehaviour, IClickable, IHintText
     {
         [SerializeField] private TMP_FontAsset _wordFont;
         [SerializeField] private Material _particleMaterial;
@@ -50,6 +50,11 @@ namespace TheLastCup.Presentation
 
         public bool IsOpen { get { return _isOpen; } }
         public bool IsBroken { get { return _isBroken; } }
+
+        public string GetFirstGuestHint()
+        {
+            return "Стеклянный шар - главные слова гостя";
+        }
 
         private bool _wasInspected;
         private bool _sentInspectedEvent;

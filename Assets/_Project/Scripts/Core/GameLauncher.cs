@@ -15,6 +15,11 @@ namespace TheLastCup.Core
             get { return _instance != null ? _instance.GameData : null; }
         }
 
+        public static ProgressManager CurrentProgress
+        {
+            get { return _instance != null ? _instance.PlayerProgress : null; }
+        }
+
         public GameDataStore GameData { get; private set; }
         public ProgressManager PlayerProgress { get; private set; }
 

@@ -43,7 +43,7 @@ namespace TheLastCup.Presentation
 
         public string GetFirstGuestHint()
         {
-            return _wasOpened ? null : "Если захочешь взять перерыв — взгляни на карманные часы";
+            return _wasOpened ? null : "Если захочешь взять перерыв - взгляни на карманные часы";
         }
         private bool _isGameStarted;
         private bool _isCameraLocked;

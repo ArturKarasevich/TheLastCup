@@ -49,6 +49,9 @@ namespace TheLastCup.UI
         private Canvas _parentCanvas;
         private readonly List<string> _cardNames = new List<string>(3);
         private float _nextTeapotSearchTime;
+        private string _toastText;
+        private float _toastTimer;
+        private int _tutorialStepsMask;
 
         private void Awake()
         {
@@ -79,12 +82,80 @@ namespace TheLastCup.UI
         {
             GameEvents.OnHintPulseChanged += OnHintPulseChanged;
             GameEvents.OnTeapotSpawned += OnTeapotSpawned;
+            GameEvents.OnShowSubtitle += OnShowSubtitleMessage;
+            GameEvents.OnBallInspected += OnBallInspectedTutorial;
+            GameEvents.OnFirstTeaStationEntered += OnStationEnteredTutorial;
+            GameEvents.OnBookFocusChanged += OnBookFocusTutorial;
+            GameEvents.OnTeaSlotChanged += OnTeaSlotTutorial;
+            GameEvents.OnAllHerbsAdded += OnAllHerbsTutorial;
+            GameEvents.OnTeapotPlacedUnderBoiler += OnBoilerPlacedTutorial;
+            GameEvents.OnTeaBrewed += OnTeaBrewedTutorial;
         }
 
         private void OnDisable()
         {
             GameEvents.OnHintPulseChanged -= OnHintPulseChanged;
             GameEvents.OnTeapotSpawned -= OnTeapotSpawned;
+            GameEvents.OnShowSubtitle -= OnShowSubtitleMessage;
+            GameEvents.OnBallInspected -= OnBallInspectedTutorial;
+            GameEvents.OnFirstTeaStationEntered -= OnStationEnteredTutorial;
+            GameEvents.OnBookFocusChanged -= OnBookFocusTutorial;
+            GameEvents.OnTeaSlotChanged -= OnTeaSlotTutorial;
+            GameEvents.OnAllHerbsAdded -= OnAllHerbsTutorial;
+            GameEvents.OnTeapotPlacedUnderBoiler -= OnBoilerPlacedTutorial;
+            GameEvents.OnTeaBrewed -= OnTeaBrewedTutorial;
+        }
+
+        private void OnShowSubtitleMessage(string message)
+        {
+            if (string.IsNullOrEmpty(message)) return;
+            _toastText = message;
+            _toastTimer = message.Length > 90 ? 6f : 4f;
+        }
+
+        private void TriggerTutorialStep(int step, string message)
+        {
+            if (!_isFirstGuest) return;
+            int bit = 1 << step;
+            if ((_tutorialStepsMask & bit) != 0) return;
+            _tutorialStepsMask |= bit;
+            GameEvents.ShowSubtitle(message);
+        }
+
+        private void OnBallInspectedTutorial()
+        {
+            TriggerTutorialStep(0, "Фёдор: Видишь слова в шаре? Теперь открой на столе бестиарий - он же травник - или сразу загляни за стойку.");
+        }
+
+        private void OnStationEnteredTutorial()
+        {
+            TriggerTutorialStep(1, "Фёдор: Запомни базу: 1-я полка - Основание (опора для тела), 2-я - Сердцевина (характер и чувства), 3-я - Послевкусие (итог). Возьми по одной траве с каждой полки в заварник!");
+        }
+
+        private void OnBookFocusTutorial(bool isOpen)
+        {
+            if (isOpen) OnStationEnteredTutorial();
+        }
+
+        private void OnTeaSlotTutorial(int _, HerbInfo herb)
+        {
+            if (herb != null)
+                TriggerTutorialStep(2, "Фёдор: Первая пошла! Доберёшь ещё две полки. Если промахнёшься - вылей в ведро или правой кнопкой по чайнику.");
+        }
+
+        private void OnAllHerbsTutorial(Transform _)
+        {
+            TriggerTutorialStep(3, "Фёдор: Сухой сбор готов. Зажми ЛКМ на чайнике и перенеси его под кран титана.");
+        }
+
+        private void OnBoilerPlacedTutorial(Transform _)
+        {
+            TriggerTutorialStep(4, "Фёдор: А теперь нажми на кран титана, чтобы налить кипяток.");
+        }
+
+        private void OnTeaBrewedTutorial()
+        {
+            TriggerTutorialStep(5, "Фёдор: Пар пошёл! Хватай заварник левой кнопкой и неси ко мне на поднос.");
         }
 
         private void OnTeapotSpawned(Transform teapotTransform)
@@ -143,7 +214,12 @@ namespace TheLastCup.UI
                 if (_teapot != null) _teapotOutline = _teapot.GetComponent<OutlineEffect>();
             }
 
-            string hint = GetCurrentHint();
+            if (_toastTimer > 0f)
+                _toastTimer -= Time.unscaledDeltaTime;
+
+            string hint = (_toastTimer > 0f && !string.IsNullOrEmpty(_toastText))
+                ? _toastText
+                : GetCurrentHint();
             if (!string.IsNullOrEmpty(hint))
             {
                 _targetAlpha = 1f;
@@ -274,7 +350,7 @@ namespace TheLastCup.UI
             }
         }
 
-        private const string WatchHintText = "Если захочешь взять перерыв — взгляни на карманные часы";
+        private const string WatchHintText = "Если захочешь взять перерыв - взгляни на карманные часы";
 
         private string GetCurrentHint()
         {
@@ -307,16 +383,16 @@ namespace TheLastCup.UI
                 return "Кликай по страницам травника, чтобы их листать";
 
             if (_ballOutline && _ballOutline.IsPulsing)
-                return "Посмотри на стеклянный шар — он акцентирует важные слова гостя";
+                return "Посмотри на стеклянный шар - он акцентирует важные слова гостя";
 
             if (_guestTableOutline && _guestTableOutline.IsPulsing)
                 return "Посмотри на столик гостя и выслушай путника";
 
             if (_teaStationOutline && _teaStationOutline.IsPulsing)
-                return "Подойди к столу заваривания — пора собрать чай для гостя";
+                return "Подойди к столу заваривания - пора собрать чай для гостя";
 
             if (_bookOutline && _bookOutline.IsPulsing)
-                return "Загляни в травник на столе — там описаны свойства всех трав";
+                return "Загляни в травник на столе - там описаны свойства всех трав";
 
             if (_tapOutline && _tapOutline.IsPulsing)
                 return "Нажми на кран титана, чтобы залить сбор кипятком";

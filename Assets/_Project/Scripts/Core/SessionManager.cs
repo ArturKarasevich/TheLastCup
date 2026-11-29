@@ -6,11 +6,15 @@ namespace TheLastCup.Core
 {
     public class SessionManager : MonoBehaviour
     {
+        private const float TwistTimerDuration = 90f;
         private GameDataStore _gameData;
         private ProgressManager _progress;
         private int _guestIndex;
         private GuestInfo _currentGuest;
         private bool _isSessionOver;
+        private bool _twistTimerActive;
+        private float _twistTimeLeft;
+        private GUIStyle _twistTimerStyle;
 
         public GameDataStore GameData { get { return _gameData; } }
         public ProgressManager Progress { get { return _progress; } }
@@ -34,6 +38,7 @@ namespace TheLastCup.Core
             GameEvents.OnGuestResultReached += OnGuestFinished;
             GameEvents.OnTuningForkSubmitted += CheckCupWithTuningFork;
             GameEvents.OnMagnifierRequested += OnMagnifierUsed;
+            GameEvents.OnIntroTalkEnded += OnIntroTalkEnded;
         }
 
         private void OnDisable()
@@ -44,6 +49,73 @@ namespace TheLastCup.Core
             GameEvents.OnGuestResultReached -= OnGuestFinished;
             GameEvents.OnTuningForkSubmitted -= CheckCupWithTuningFork;
             GameEvents.OnMagnifierRequested -= OnMagnifierUsed;
+            GameEvents.OnIntroTalkEnded -= OnIntroTalkEnded;
+        }
+
+        private void OnIntroTalkEnded(GuestInfo spirit)
+        {
+            if (!_isSessionOver && spirit != null && spirit.isTwistGuest)
+            {
+                _twistTimerActive = true;
+                _twistTimeLeft = TwistTimerDuration;
+            }
+        }
+
+        private void Update()
+        {
+            if (!_twistTimerActive || _isSessionOver || Time.timeScale <= 0f)
+                return;
+
+            _twistTimeLeft -= Time.deltaTime;
+            if (_twistTimeLeft <= 0f)
+            {
+                _twistTimeLeft = 0f;
+                _twistTimerActive = false;
+                _isSessionOver = true;
+                GameEvents.SendSessionEnded(GetSessionSummary(true));
+                GameEvents.FinishDemo();
+            }
+        }
+
+        private void OnGUI()
+        {
+            if (!_twistTimerActive || _isSessionOver)
+                return;
+
+            if (_twistTimerStyle == null)
+            {
+                _twistTimerStyle = new GUIStyle(GUI.skin.label)
+                {
+                    alignment = TextAnchor.MiddleCenter,
+                    fontSize = 22,
+                    fontStyle = FontStyle.Bold
+                };
+                _twistTimerStyle.normal.textColor = new Color(0.910f, 0.478f, 0.290f, 1f);
+            }
+
+            int totalSec = Mathf.CeilToInt(Mathf.Max(0f, _twistTimeLeft));
+            int mins = totalSec / 60;
+            int secs = totalSec % 60;
+            GUI.Label(new Rect(0f, 14f, Screen.width, 28f), $"Игнат засыпает у топки: {mins:00}:{secs:00}", _twistTimerStyle);
+
+            float barWidth = Mathf.Min(380f, Screen.width - 80f);
+            float barHeight = 14f;
+            float barX = (Screen.width - barWidth) * 0.5f;
+            float barY = 46f;
+            float progress = Mathf.Clamp01(_twistTimeLeft / TwistTimerDuration);
+
+            Color prevColor = GUI.color;
+            GUI.color = new Color(0.55f, 0.42f, 0.24f, 0.9f);
+            GUI.DrawTexture(new Rect(barX - 2f, barY - 2f, barWidth + 4f, barHeight + 4f), Texture2D.whiteTexture);
+
+            GUI.color = new Color(0.08f, 0.05f, 0.04f, 0.92f);
+            GUI.DrawTexture(new Rect(barX, barY, barWidth, barHeight), Texture2D.whiteTexture);
+
+            GUI.color = _twistTimeLeft <= 20f
+                ? new Color(0.92f, 0.28f, 0.22f, 1f)
+                : new Color(0.910f, 0.478f, 0.290f, 1f);
+            GUI.DrawTexture(new Rect(barX, barY, barWidth * progress, barHeight), Texture2D.whiteTexture);
+            GUI.color = prevColor;
         }
 
         private void OnWhistleRetryClicked()
@@ -113,6 +185,8 @@ namespace TheLastCup.Core
             if (_isSessionOver || _currentGuest == null || teaMaker == null)
                 return;
 
+            _twistTimerActive = false;
+
             SessionRulesData rules = _gameData != null ? _gameData.SessionRules : null;
             TeaResult result = teaMaker.CheckTea(_currentGuest, rules);
             _progress.SaveTeaScore(_currentGuest.id, result.MatchCount);
@@ -164,6 +238,7 @@ namespace TheLastCup.Core
                 return false;
 
             _progress.ResetForNextGuest();
+            _twistTimerActive = false;
             GameEvents.ResetTeaCycle();
             GameEvents.SetHintPulse(_guestIndex == 0);
             GameEvents.SendGuestArrived(_currentGuest);
@@ -249,7 +324,7 @@ namespace TheLastCup.Core
             GameEvents.UnlockItem(ItemIds.Magnifier);
         }
 
-        private SessionSummary GetSessionSummary()
+        private SessionSummary GetSessionSummary(bool forceFrozenNight = false)
         {
             var summary = new SessionSummary
             {
@@ -315,7 +390,13 @@ namespace TheLastCup.Core
             if (_gameData != null && _gameData.SessionRules != null && _gameData.SessionRules.endings != null)
                 endings = _gameData.SessionRules.endings;
 
-            if (finalOutcome != null)
+            if (forceFrozenNight)
+            {
+                summary.Rank = EndingRank.FrozenNight;
+                summary.Title = endings.coldTitle;
+                summary.Description = endings.coldText;
+            }
+            else if (finalOutcome != null)
             {
                 if (string.Equals(finalOutcome.endingRank, "FrozenNight", System.StringComparison.OrdinalIgnoreCase))
                 {

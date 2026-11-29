@@ -7,7 +7,7 @@ using UnityEngine;
 namespace TheLastCup.Presentation
 {
     [RequireComponent(typeof(Collider))]
-    public class TuningFork : MonoBehaviour, IClickable
+    public class TuningFork : MonoBehaviour, IClickable, IHintText
     {
         [SerializeField] private GameObject _modelRoot;
         [SerializeField] private OutlineEffect _outline;
@@ -18,6 +18,11 @@ namespace TheLastCup.Presentation
         private bool _usedForCurrentGuest;
         private Coroutine _shakeCoroutine;
         private Vector3 _originPos;
+
+        public string GetFirstGuestHint()
+        {
+            return "Камертон - проверить готовый чай";
+        }
 
         private void OnEnable()
         {

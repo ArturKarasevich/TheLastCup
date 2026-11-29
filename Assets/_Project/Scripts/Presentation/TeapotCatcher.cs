@@ -8,11 +8,13 @@ namespace TheLastCup.Presentation
     public class TeapotCatcher : MonoBehaviour
     {
         private HerbInfo _lastCaughtHerb;
+        private Teapot _teapot;
 
         private void Awake()
         {
             var col = GetComponent<Collider>();
             col.isTrigger = true;
+            _teapot = GetComponentInParent<Teapot>();
         }
 
         private void OnTriggerEnter(Collider other)
@@ -20,6 +22,19 @@ namespace TheLastCup.Presentation
             var leaf = other.GetComponentInParent<FallingLeaf>();
             if (leaf != null && leaf.HerbData != null)
             {
+                if (_teapot == null)
+                    _teapot = GetComponentInParent<Teapot>();
+
+                int slotIdx = (int)leaf.HerbData.SlotType;
+                if (_teapot == null ||
+                    _teapot.State != TeapotState.CollectingHerbs ||
+                    _teapot.Slots == null ||
+                    slotIdx < 0 || slotIdx >= _teapot.Slots.Length ||
+                    _teapot.Slots[slotIdx] != null)
+                {
+                    return;
+                }
+
                 leaf.MarkCaught(transform);
 
                 if (_lastCaughtHerb != leaf.HerbData)

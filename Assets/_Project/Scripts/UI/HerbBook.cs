@@ -45,7 +45,6 @@ namespace TheLastCup.UI
         private bool _isOpen;
         private bool _wasOpened;
         private bool _hasMagnifier;
-        private bool _usedMagnifier;
         private int _openedOnFrame = -1;
         private Coroutine _flipCoroutine;
         private int _nextPageIndex = -1;
@@ -56,7 +55,7 @@ namespace TheLastCup.UI
 
         public string GetFirstGuestHint()
         {
-            return "Загляни в травник на столе — там описаны свойства всех трав";
+            return "Загляни в травник на столе - там описаны свойства всех трав";
         }
 
         private void Awake()
@@ -271,11 +270,7 @@ namespace TheLastCup.UI
             if (current == null || !CanUseMagnifierOnHerb(current))
                 return;
 
-            bool unlockedBefore = _knownSecrets.Contains(current.id);
             GameEvents.RequestMagnifier(current.id);
-
-            if (_knownSecrets.Contains(current.id) && !unlockedBefore)
-                _usedMagnifier = true;
 
             UpdateAllPageTexts();
             UpdateButtons(current);
@@ -366,13 +361,13 @@ namespace TheLastCup.UI
                     leaf.FrontText.text = GetRightPageText(_herbs[k - 1], k - 1);
 
                 if (leaf.FrontPageNumber && k > 0 && k - 1 < _herbs.Count)
-                    leaf.FrontPageNumber.text = $"— {(k - 1) * 2 + 2} —";
+                    leaf.FrontPageNumber.text = $"- {(k - 1) * 2 + 2} -";
 
                 if (leaf.BackText && k < _herbs.Count)
                     leaf.BackText.text = GetLeftPageText(_herbs[k], k);
 
                 if (leaf.BackPageNumber && k < _herbs.Count)
-                    leaf.BackPageNumber.text = $"— {k * 2 + 1} —";
+                    leaf.BackPageNumber.text = $"- {k * 2 + 1} -";
             }
         }
 
@@ -615,7 +610,10 @@ namespace TheLastCup.UI
 
         private bool CanUseMagnifierOnHerb(HerbInfo herb)
         {
-            return _hasMagnifier && !_usedMagnifier && herb != null && !_knownSecrets.Contains(herb.id);
+            if (!_hasMagnifier || herb == null || _knownSecrets.Contains(herb.id))
+                return false;
+
+            return GameLauncher.CurrentProgress == null || GameLauncher.CurrentProgress.CanUseMagnifier();
         }
 
         private void UpdateButtons(HerbInfo currentHerb)
@@ -624,8 +622,15 @@ namespace TheLastCup.UI
 
             if (_magnifierButton)
             {
-                if (_isOpen && canLoupe) _magnifierButton.Setup("Лупа", UseMagnifierOnHerb);
-                else _magnifierButton.Hide();
+                if (_isOpen && canLoupe)
+                {
+                    int left = GameLauncher.CurrentProgress != null ? GameLauncher.CurrentProgress.MagnifierChargesLeft : 3;
+                    _magnifierButton.Setup($"Лупа (осталось: {left})", UseMagnifierOnHerb);
+                }
+                else
+                {
+                    _magnifierButton.Hide();
+                }
             }
         }
 

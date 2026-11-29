@@ -4451,6 +4451,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TheLastCup.Presentation.DialogueChoiceInteractable
   _buttonText: {fileID: 1481986586}
   _outline: {fileID: 145221002}
+  _background: {fileID: 0}
+  _border: {fileID: 0}
+  _normalBgColor: {r: 0.094, g: 0.071, b: 0.055, a: 0.8235294}
+  _hoverBgColor: {r: 0.176, g: 0.125, b: 0.086, a: 0.9490196}
+  _normalBorderColor: {r: 0.549, g: 0.416, b: 0.243, a: 0.8509804}
+  _hoverBorderColor: {r: 0.949, g: 0.757, b: 0.353, a: 1}
+  _normalTextColor: {r: 0.847, g: 0.78, b: 0.659, a: 1}
+  _hoverTextColor: {r: 1, g: 0.969, b: 0.902, a: 1}
+  _hoverScale: 1.03
 --- !u!65 &145221001
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -5875,6 +5884,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TheLastCup.Presentation.DialogueChoiceInteractable
   _buttonText: {fileID: 429775283}
   _outline: {fileID: 225263357}
+  _background: {fileID: 0}
+  _border: {fileID: 0}
+  _normalBgColor: {r: 0.094, g: 0.071, b: 0.055, a: 0.8235294}
+  _hoverBgColor: {r: 0.176, g: 0.125, b: 0.086, a: 0.9490196}
+  _normalBorderColor: {r: 0.549, g: 0.416, b: 0.243, a: 0.8509804}
+  _hoverBorderColor: {r: 0.949, g: 0.757, b: 0.353, a: 1}
+  _normalTextColor: {r: 0.847, g: 0.78, b: 0.659, a: 1}
+  _hoverTextColor: {r: 1, g: 0.969, b: 0.902, a: 1}
+  _hoverScale: 1.03
 --- !u!1 &227162322
 GameObject:
   m_ObjectHideFlags: 0
@@ -6373,6 +6391,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TheLastCup.Presentation.DialogueChoiceInteractable
   _buttonText: {fileID: 186982929}
   _outline: {fileID: 0}
+  _background: {fileID: 0}
+  _border: {fileID: 0}
+  _normalBgColor: {r: 0.094, g: 0.071, b: 0.055, a: 0.8235294}
+  _hoverBgColor: {r: 0.176, g: 0.125, b: 0.086, a: 0.9490196}
+  _normalBorderColor: {r: 0.549, g: 0.416, b: 0.243, a: 0.8509804}
+  _hoverBorderColor: {r: 0.949, g: 0.757, b: 0.353, a: 1}
+  _normalTextColor: {r: 0.847, g: 0.78, b: 0.659, a: 1}
+  _hoverTextColor: {r: 1, g: 0.969, b: 0.902, a: 1}
+  _hoverScale: 1.03
 --- !u!65 &279509067
 BoxCollider:
   m_ObjectHideFlags: 0
