@@ -15,9 +15,14 @@ namespace TheLastCup.Presentation
         public static readonly int GoodReactionTriggerHash = Animator.StringToHash("ReactGood");
         public static readonly int BadReactionTriggerHash = Animator.StringToHash("ReactBad");
         public static readonly int CollapseTriggerHash = Animator.StringToHash("Collapse");
+        public static readonly int EnterTriggerHash = Animator.StringToHash("Enter");
+        public static readonly int GoToTableTriggerHash = Animator.StringToHash("GoToTable");
         public static readonly int LeaveTriggerHash = Animator.StringToHash("Leave");
 
         [SerializeField] private Animator _animator;
+
+        public bool HasActiveController =>
+            _animator != null && _animator.isActiveAndEnabled && _animator.runtimeAnimatorController != null;
 
         private readonly Dictionary<int, AnimatorControllerParameterType> _paramTypes = new();
         private bool _savedParams;
@@ -124,12 +129,40 @@ namespace TheLastCup.Presentation
             }
         }
 
+        public void PlayEnterAnimation()
+        {
+            SetWalking(true);
+            if (HasParam(EnterTriggerHash, AnimatorControllerParameterType.Trigger))
+                _animator.SetTrigger(EnterTriggerHash);
+        }
+
+        public void PlayGoToTableAnimation()
+        {
+            SetSitting(false);
+            SetWalking(true);
+            if (HasParam(GoToTableTriggerHash, AnimatorControllerParameterType.Trigger))
+                _animator.SetTrigger(GoToTableTriggerHash);
+        }
+
         public void PlayLeaveAnimation()
         {
             SetSitting(false);
             SetTalking(false);
+            SetWalking(true);
             if (HasParam(LeaveTriggerHash, AnimatorControllerParameterType.Trigger))
                 _animator.SetTrigger(LeaveTriggerHash);
+        }
+
+        public bool IsCurrentNonLoopingStateFinished()
+        {
+            if (!HasActiveController)
+                return true;
+
+            if (_animator.IsInTransition(0))
+                return false;
+
+            AnimatorStateInfo info = _animator.GetCurrentAnimatorStateInfo(0);
+            return !info.loop && info.normalizedTime >= 1f;
         }
     }
 }

@@ -14,32 +14,27 @@ namespace TheLastCup.Presentation
         {
             public string spiritId;
             public GameObject modelRoot;
-            public Transform counterSeatPoint;
-            public Transform[] entrancePath;
-            public Transform[] tablePath;
-            public Transform[] exitFromTablePath;
+            public GuestAnimator guestAnimator;
         }
 
         [Header("Models")]
         [SerializeField] private GuestModelItem[] _guestModels;
 
-        [Header("Paths")]
-        [SerializeField] private Transform _doorSpawnPoint;
-        [SerializeField] private Transform[] _enterPath;
-        [SerializeField] private Transform _twistDoorSpawnPoint;
-        [SerializeField] private Transform[] _twistEnterPath;
-        [SerializeField] private Transform[] _tablePath;
-        [SerializeField] private Transform[] _exitCounterPath;
-        [SerializeField] private Transform[] _exitTablePath;
+        [Header("Camera")]
         [SerializeField] private Transform _lookPoint;
-        [SerializeField] private float _moveSpeed = 2.5f;
+
+        [Header("Animator Phase Durations (Fallback)")]
+        [SerializeField] private float _enterAnimDuration = 1.5f;
+        [SerializeField] private float _tableAnimDuration = 1.2f;
+        [SerializeField] private float _exitAnimDuration = 1.5f;
 
         private readonly HashSet<string> _stayingGuestIds = new HashSet<string>();
         private GuestInfo _pendingGuest;
         private GuestModelItem _currentModelEntry;
         private GameObject _currentModel;
         private GuestAnimator _currentAnimator;
-        private Coroutine _moveCoroutine;
+        private Coroutine _animWaitCoroutine;
+        private bool _animEventCompleted;
 
         private bool _isSitting;
         private bool _isGoingToTable;
@@ -97,6 +92,8 @@ namespace TheLastCup.Presentation
                     clone.name = $"{root.name}_{_guestModels[i].spiritId}";
                     clone.SetActive(false);
                     _guestModels[i].modelRoot = clone;
+                    if (_guestModels[i].guestAnimator && _guestModels[i].guestAnimator.gameObject == root)
+                        _guestModels[i].guestAnimator = clone.GetComponent<GuestAnimator>();
                 }
             }
         }
@@ -153,31 +150,19 @@ namespace TheLastCup.Presentation
                 return;
             }
 
-            bool isTwist = _pendingGuest.isTwistGuest;
-            Transform spawnPoint = isTwist && _twistDoorSpawnPoint ? _twistDoorSpawnPoint : _doorSpawnPoint;
-            Transform[] fallbackEnter = isTwist ? GetValidPath(_twistEnterPath, _enterPath) : _enterPath;
-            Transform[] enterPath = GetValidPath(_currentModelEntry.entrancePath, fallbackEnter);
-
-            if (spawnPoint)
-            {
-                _currentModel.transform.position = spawnPoint.position;
-                _currentModel.transform.rotation = spawnPoint.rotation;
-            }
-            else if (_currentModelEntry.counterSeatPoint && (enterPath == null || enterPath.Length == 0))
-            {
-                _currentModel.transform.position = _currentModelEntry.counterSeatPoint.position;
-                _currentModel.transform.rotation = _currentModelEntry.counterSeatPoint.rotation;
-            }
-
             _currentModel.SetActive(true);
-            _currentAnimator = FindAnimator(_currentModel);
+            _currentAnimator = _currentModelEntry.guestAnimator;
+            if (_currentAnimator != null)
+                _currentAnimator.FindAnimator();
+            else
+                _currentAnimator = FindAnimator(_currentModel);
             if (_currentAnimator != null)
             {
                 _currentAnimator.ResetAnimator();
-                _currentAnimator.SetWalking(enterPath != null && enterPath.Length > 0);
+                _currentAnimator.PlayEnterAnimation();
             }
 
-            StartMovingOnPath(enterPath, OnArrivedAtCounter);
+            StartAnimatorPhase(_enterAnimDuration, OnArrivedAtCounter);
         }
 
         private void OnArrivedAtCounter()
@@ -188,7 +173,7 @@ namespace TheLastCup.Presentation
                 _currentAnimator.SetWalking(false);
                 if (isTwist)
                     _currentAnimator.SetCollapsed(true);
-                else if (_currentModelEntry.counterSeatPoint != null)
+                else
                     _currentAnimator.SetSitting(true);
             }
 
@@ -207,19 +192,16 @@ namespace TheLastCup.Presentation
                 return;
             }
 
-            Transform[] tablePath = GetValidPath(_currentModelEntry.tablePath, _tablePath);
-            if (result != null && result.MatchCount >= 2 && _currentModel && tablePath != null && tablePath.Length > 0)
+            if (result != null && result.MatchCount >= 2 && _currentModel)
             {
                 _isSitting = true;
                 _isGoingToTable = true;
                 if (_currentAnimator != null)
-                {
-                    _currentAnimator.SetSitting(false);
-                    _currentAnimator.SetWalking(true);
-                }
+                    _currentAnimator.PlayGoToTableAnimation();
+
                 _pendingTableSpiritId = spirit.id;
                 _pendingTableModel = _currentModel;
-                StartMovingOnPath(tablePath, OnArrivedAtTable);
+                StartAnimatorPhase(_tableAnimDuration, OnArrivedAtTable);
                 return;
             }
 
@@ -229,11 +211,13 @@ namespace TheLastCup.Presentation
         private void OnArrivedAtTable()
         {
             _isGoingToTable = false;
+
             if (_currentAnimator != null)
             {
                 _currentAnimator.SetWalking(false);
                 _currentAnimator.SetSitting(true);
             }
+
             GameEvents.SendGuestSatAtTable(_pendingTableSpiritId, _pendingTableModel);
         }
 
@@ -292,23 +276,63 @@ namespace TheLastCup.Presentation
         {
             if (!_isLeaving) return;
 
-            Transform[] exitPath = _isSitting
-                ? GetValidPath(_currentModelEntry.exitFromTablePath, _exitTablePath)
-                : _exitCounterPath;
-
-            if (_currentModel && exitPath != null && exitPath.Length > 0)
+            if (_currentModel)
             {
                 if (_currentAnimator != null)
-                {
                     _currentAnimator.PlayLeaveAnimation();
-                    _currentAnimator.SetWalking(true);
-                }
-                StartMovingOnPath(exitPath, FinishExit);
+
+                StartAnimatorPhase(_exitAnimDuration, FinishExit);
             }
             else
             {
                 FinishExit();
             }
+        }
+
+        // Can be called from Animation Events on spirit clips to finish the active phase immediately.
+        public void NotifyAnimationPhaseCompleted()
+        {
+            _animEventCompleted = true;
+        }
+
+        private void StartAnimatorPhase(float fallbackDuration, Action onComplete)
+        {
+            if (_animWaitCoroutine != null)
+                StopCoroutine(_animWaitCoroutine);
+
+            _animEventCompleted = false;
+
+            if (_currentAnimator == null || !_currentAnimator.HasActiveController)
+            {
+                onComplete?.Invoke();
+                return;
+            }
+
+            _animWaitCoroutine = StartCoroutine(WaitForAnimatorPhaseRoutine(fallbackDuration, onComplete));
+        }
+
+        private IEnumerator WaitForAnimatorPhaseRoutine(float fallbackDuration, Action onComplete)
+        {
+            float elapsed = 0f;
+            float maxWait = Mathf.Max(0.1f, fallbackDuration);
+
+            // Give Animator one frame to enter the new state/transition.
+            yield return null;
+
+            while (!_animEventCompleted && elapsed < maxWait)
+            {
+                if (_currentAnimator == null || !_currentAnimator.HasActiveController)
+                    break;
+
+                if (_currentAnimator.IsCurrentNonLoopingStateFinished())
+                    break;
+
+                elapsed += Time.deltaTime;
+                yield return null;
+            }
+
+            _animWaitCoroutine = null;
+            onComplete?.Invoke();
         }
 
         private static GuestAnimator FindAnimator(GameObject model)
@@ -336,111 +360,36 @@ namespace TheLastCup.Presentation
         {
             if (!_currentModel) return;
 
-            if (_moveCoroutine != null)
+            if (_animWaitCoroutine != null)
             {
-                StopCoroutine(_moveCoroutine);
-                _moveCoroutine = null;
+                StopCoroutine(_animWaitCoroutine);
+                _animWaitCoroutine = null;
             }
 
             if (_isLeaving)
-            {
                 FinishExit();
-            }
             else if (_isGoingToTable)
-            {
-                _isGoingToTable = false;
-                Transform[] tablePath = GetValidPath(_currentModelEntry.tablePath, _tablePath);
-                SnapToPathEnd(tablePath);
-                if (_pendingGuest != null)
-                    GameEvents.SendGuestSatAtTable(_pendingGuest.id, _currentModel);
-            }
+                OnArrivedAtTable();
             else if (_pendingGuest != null)
-            {
-                SnapToPathEnd(_enterPath);
-                LookAtGuest();
-                GameEvents.SendGuestAtCounter(_pendingGuest);
-            }
-        }
-
-        private void SnapToPathEnd(Transform[] path)
-        {
-            if (path == null || path.Length == 0 || !_currentModel) return;
-
-            Transform last = path[path.Length - 1];
-            if (!last) return;
-
-            _currentModel.transform.position = last.position;
-            _currentModel.transform.rotation = last.rotation;
-        }
-
-        private void StartMovingOnPath(Transform[] path, Action onComplete)
-        {
-            if (_moveCoroutine != null)
-                StopCoroutine(_moveCoroutine);
-
-            if (path == null || path.Length == 0 || !_currentModel)
-            {
-                if (onComplete != null) onComplete.Invoke();
-                return;
-            }
-
-            _moveCoroutine = StartCoroutine(FollowPathRoutine(path, onComplete));
-        }
-
-        private IEnumerator FollowPathRoutine(Transform[] path, Action onComplete)
-        {
-            for (int i = 0; i < path.Length; i++)
-            {
-                Transform point = path[i];
-                if (!point) continue;
-
-                while (Vector3.Distance(_currentModel.transform.position, point.position) > 0.05f ||
-                       Quaternion.Angle(_currentModel.transform.rotation, point.rotation) > 2.0f)
-                {
-                    _currentModel.transform.position = Vector3.MoveTowards(
-                        _currentModel.transform.position,
-                        point.position,
-                        Time.deltaTime * _moveSpeed
-                    );
-                    _currentModel.transform.rotation = Quaternion.RotateTowards(
-                        _currentModel.transform.rotation,
-                        point.rotation,
-                        Time.deltaTime * 90f
-                    );
-                    yield return null;
-                }
-
-                _currentModel.transform.position = point.position;
-                _currentModel.transform.rotation = point.rotation;
-            }
-
-            if (onComplete != null) onComplete.Invoke();
-        }
-
-        private Transform[] GetValidPath(Transform[] primary, Transform[] fallback)
-        {
-            return (primary != null && primary.Length > 0) ? primary : fallback;
+                OnArrivedAtCounter();
         }
 
         private void LookAtGuest()
         {
-            Transform target = _lookPoint;
-            if (!target && _enterPath != null && _enterPath.Length > 0)
-                target = _enterPath[_enterPath.Length - 1];
-
-            if (target)
-                GameEvents.RequestCameraLook(target);
+            if (_lookPoint)
+                GameEvents.RequestCameraLook(_lookPoint);
         }
 
         private void HideTempModels()
         {
-            if (_moveCoroutine != null)
+            if (_animWaitCoroutine != null)
             {
-                StopCoroutine(_moveCoroutine);
-                _moveCoroutine = null;
+                StopCoroutine(_animWaitCoroutine);
+                _animWaitCoroutine = null;
             }
 
             _currentModel = null;
+            _currentAnimator = null;
             if (_guestModels == null) return;
 
             foreach (var entry in _guestModels)

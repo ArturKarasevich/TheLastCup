@@ -23,6 +23,8 @@ namespace TheLastCup.Presentation
     public class Teapot : MonoBehaviour, IClickable, ITeapotInfo, IHintText
     {
         [SerializeField] private MeshRenderer _teaLiquidRenderer;
+        [SerializeField, Range(0.05f, 1f)] private float _liquidAlpha = 0.28f;
+        [SerializeField, Range(0f, 1f)] private float _tintStrength = 0.45f;
         [SerializeField] private ParticleSystem _steamEffect;
         [SerializeField] private OutlineEffect _outline;
         [SerializeField] private float _autoExitDelay = 0.5f;
@@ -384,8 +386,19 @@ namespace TheLastCup.Presentation
             }
 
             _teaLiquidRenderer.enabled = true;
-            _teaLiquidRenderer.material.renderQueue = LiquidRenderQueue;
-            _teaLiquidRenderer.material.color = GetMixedTeaColor();
+            Material mat = _teaLiquidRenderer.material;
+            Color teaColor = GetMixedTeaColor();
+
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_Blend", 0f);
+            mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            mat.SetInt("_ZWrite", 0);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+            mat.renderQueue = LiquidRenderQueue;
+            mat.SetColor("_BaseColor", teaColor);
+            mat.color = teaColor;
         }
 
         private Color GetMixedTeaColor()
@@ -405,7 +418,14 @@ namespace TheLastCup.Presentation
                 }
             }
 
-            return count > 0 ? (result / count) : new Color(0.9f, 0.9f, 0.85f, 0.2f);
+            if (count <= 0)
+                return new Color(0.94f, 0.92f, 0.88f, Mathf.Min(0.18f, _liquidAlpha));
+
+            Color mixed = result / count;
+            Color waterBase = new Color(0.95f, 0.92f, 0.85f, 1f);
+            Color softTint = Color.Lerp(waterBase, mixed, _tintStrength);
+            softTint.a = _liquidAlpha;
+            return softTint;
         }
 
         private void Update()
